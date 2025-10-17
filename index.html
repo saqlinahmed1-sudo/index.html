@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WalletConnect Web3Modal (V2)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Ethers.js -->
+    <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js"></script>
+    
+    <!-- Load WalletConnect Web3Modal V2 via CDN (This is the critical dependency that failed before) -->
+    <script src="https://unpkg.com/@web3modal/standalone@2.6.4/dist/index.umd.js"></script>
+    
+    <style>
+        /* Embedded CSS for aesthetics */
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fc; }
+        .connect-button {
+            transition: all 0.2s;
+            background-image: linear-gradient(to right, #4f46e5 0%, #6366f1 100%);
+        }
+        .connect-button:hover {
+            background-image: linear-gradient(to right, #4338ca 0%, #4f46e5 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+<header class="bg-indigo-700 text-white shadow-xl rounded-xl p-6 mb-8 max-w-4xl mx-auto">
+    <h1 class="text-3xl font-extrabold flex items-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-8 h-8 mr-3 text-white">
+            <path d="M11.75 3.004a.75.75 0 0 1 .75 0 8.25 8.25 0 0 0 8.25 8.25.75.75 0 0 1 0 1.5 8.25 8.25 0 0 0-8.25 8.25.75.75 0 0 1-1.5 0 8.25 8.25 0 0 0-8.25-8.25.75.75 0 0 1 0-1.5 8.25 8.25 0 0 0 8.25-8.25Z" />
+            <path d="M12 18.75a6.75 6.75 0 0 0 6.75-6.75.75.75 0 0 1 1.5 0 8.25 8.25 0 0 1-8.25 8.25.75.75 0 0 1 0-1.5Z" />
+            <path d="M12 4.5a.75.75 0 0 1 .75.75c0 1.137-.268 2.24-.75 3.255a.75.75 0 0 1-1.393-.574c.382-.821.57-1.7.57-2.681.001-.41-.339-.75-.75-.75a.75.75 0 0 1 .75-.75Z" />
+            <path d="M12 11.25a.75.75 0 0 1 .75.75c0 1.137-.268 2.24-.75 3.255a.75.75 0 0 1-1.393-.574c.382-.821.57-1.7.57-2.681-.001-.41-.339-.75-.75-.75a.75.75 0 0 1 .75-.75Z" />
+        </svg>
+        WalletConnect Web3Modal Test (V2)
+    </h1>
+    <p class="text-indigo-200 mt-1">This version uses the **official WalletConnect modal** for guaranteed mobile connection.</p>
+</header>
+
+<div class="max-w-4xl mx-auto">
+    <!-- Status Card -->
+    <div id="status-card" class="bg-white border-l-4 border-red-500 rounded-lg p-6 mb-8 shadow-lg transition-all duration-300">
+        <h2 class="text-xl font-bold text-gray-800 flex items-center mb-4">
+            <div id="status-indicator" class="w-3 h-3 rounded-full bg-red-500 mr-3 animate-pulse"></div>
+            Status: <span id="status-text" class="ml-2 text-red-600">Disconnected</span>
+        </h2>
+        
+        <div id="connection-details" class="space-y-3 text-gray-700 mb-6">
+            <p><strong>Account:</strong> <code class="bg-gray-100 px-2 py-1 rounded text-sm break-all" id="user-address">N/A</code></p>
+            <p><strong>Network:</strong> <code class="bg-gray-100 px-2 py-1 rounded text-sm" id="network-id">N/A</code></p>
+        </div>
+        
+        <!-- Web3Modal Connection Button -->
+        <button onclick="openModal()" class="connect-button w-full text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-200" id="connect-button">
+            Connect Wallet
+        </button>
+    </div>
+
+    <!-- DApp Interaction Content Area -->
+    <div id="dapp-content" class="hidden bg-white p-6 rounded-xl shadow-lg border-t-4 border-green-500">
+         <h3 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Transaction Test Area</h3>
+
+        <div class="p-4 bg-green-50 rounded-lg shadow-inner">
+            <h4 class="font-semibold text-lg text-green-700 mb-2">Access Test: Send Transaction</h4>
+            <p class="text-sm text-green-600 mb-3 font-semibold">Clicking below will trigger a confirmation in your mobile wallet.</p>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center">
+                <input type="text" id="recipient-input" placeholder="Recipient Address" class="flex-grow p-2 border border-green-300 rounded-lg focus:ring-2 focus:ring-green-500 mb-2 sm:mb-0 sm:mr-4" value="" required>
+                <button onclick="sendTransaction()" class="flex-shrink-0 bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-xl">
+                    Send 0.001 ETH (Gas Required)
+                </button>
+            </div>
+        </div>
+        
+        <!-- Transaction Log -->
+        <div class="mt-6">
+            <h4 class="font-semibold text-gray-800 mb-2">Operation Log</h4>
+            <div class="bg-gray-50 p-3 h-32 overflow-y-scroll rounded-lg border">
+                <ul id="event-log" class="text-xs space-y-1 font-mono text-gray-600">
+                    <li class="text-gray-400">Log will appear here.</li>
+                </ul>
+            </div>
+        </div>
+        
+    </div>
+</div>
+
+<!-- Custom Alert Modal Structure -->
+<div id="custom-alert-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full z-50 transition-opacity duration-300 hidden">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-2xl rounded-lg bg-white transform transition-transform duration-300 scale-95">
+        <div class="mt-3 text-center">
+            <svg class="mx-auto h-12 w-12 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.3 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <h3 class="text-lg leading-6 font-medium text-gray-900 mt-2" id="modal-title"></h3>
+            <div class="mt-2 px-7 py-3">
+                <p class="text-sm text-gray-500" id="modal-message"></p>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button id="modal-close-btn" class="px-4 py-2 bg-indigo-600 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==============================================================================
+// 1. CONFIGURATION
+// ==============================================================================
+const WC_PROJECT_ID = "6dcd3c7991a748d466093d4485f5f943"; 
+const ETHERS_AMOUNT = "0.001";
+const DEFAULT_CHAIN_ID = 1;
+
+// Define chains and their RPC URLs (using WalletConnect's defaults)
+const chains = [{
+    chainId: 1,
+    name: 'Ethereum',
+    rpc: 'https://cloudflare-eth.com',
+    currency: 'ETH',
+    explorer: 'https://etherscan.io'
+},
+{
+    chainId: 56,
+    name: 'BNB Smart Chain',
+    rpc: 'https://bsc-dataseed.bnbchain.org',
+    currency: 'BNB',
+    explorer: 'https://bscscan.com'
+}];
+
+const defaultChain = chains.find(c => c.chainId === DEFAULT_CHAIN_ID);
+
+
+// ==============================================================================
+// 2. CORE DAPP VARIABLES & WEB3MODAL SETUP
+// ==============================================================================
+
+let provider = null;      
+let signer = null;        
+let web3Modal = null;     
+
+// UI Elements
+const statusIndicator = document.getElementById('status-indicator');
+const statusText = document.getElementById('status-text');
+const userAddressElement = document.getElementById('user-address');
+const networkIdElement = document.getElementById('network-id');
+const statusCard = document.getElementById('status-card');
+const dappContent = document.getElementById('dapp-content');
+const connectButton = document.getElementById('connect-button');
+const eventLog = document.getElementById('event-log');
+const recipientInput = document.getElementById('recipient-input');
+
+
+// Initialize the Web3Modal
+// Use a timeout to ensure the script is fully loaded before initialization
+function initializeWeb3Modal() {
+    if (window.Web3Modal) {
+        web3Modal = new window.Web3Modal.Web3Modal({
+            projectId: WC_PROJECT_ID,
+            chains: chains,
+            themeMode: 'light',
+            defaultChain: defaultChain
+        });
+        addLog("Web3Modal initialized successfully.", 'info');
+    } else {
+        // Fallback for failure: The HTML host is blocking the CDN script.
+        connectButton.textContent = 'Error: Web3Modal Load Failed';
+        connectButton.disabled = true;
+        alertModal("Initialization Failed", "The Web3Modal script could not be loaded. Please ensure this file is hosted on a service with a public HTTPS URL (like GitHub Pages or a static file host).");
+        addLog("Web3Modal script load failed.", 'error');
+    }
+}
+
+// ==============================================================================
+// 3. UTILITY AND UI FUNCTIONS
+// ==============================================================================
+
+function addLog(message, type = 'info') {
+    const li = document.createElement('li');
+    li.className = 'p-1';
+    
+    let colorClass = 'text-gray-600';
+    if (type === 'success') colorClass = 'text-green-600';
+    if (type === 'error') colorClass = 'text-red-600';
+    if (type === 'tx') colorClass = 'text-blue-600';
+
+    const now = new Date();
+    const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+    
+    li.innerHTML = `<span class="text-gray-400 mr-2">[${time}]</span> <span class="${colorClass}">${message}</span>`;
+    eventLog.prepend(li);
+    
+    if (eventLog.children.length > 10) {
+        eventLog.removeChild(eventLog.lastChild);
+    }
+}
+
+function alertModal(title, message) {
+    const modal = document.getElementById('custom-alert-modal');
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-message').innerHTML = message;
+    modal.classList.remove('hidden');
+    document.getElementById('modal-close-btn').onclick = () => modal.classList.add('hidden');
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+}
+
+function updateUI(connected, address, network) {
+    if (connected) {
+        statusCard.classList.replace('border-red-500', 'border-green-500');
+        statusIndicator.classList.replace('bg-red-500', 'bg-green-500');
+        statusIndicator.classList.remove('animate-pulse');
+        statusText.textContent = 'Connected';
+        statusText.classList.replace('text-red-600', 'text-green-600');
+
+        userAddressElement.textContent = address || 'N/A';
+        networkIdElement.textContent = network ? `${network.name} (ID: ${network.chainId})` : 'Unknown';
+        
+        connectButton.textContent = 'Disconnect Wallet';
+        connectButton.onclick = disconnectWallet;
+        
+        dappContent.classList.remove('hidden');
+        
+        recipientInput.value = address;
+        addLog(`Wallet successfully connected to ${network.name}.`, 'success');
+
+    } else {
+        // Disconnected state
+        statusCard.classList.replace('border-green-500', 'border-red-500');
+        statusIndicator.classList.replace('bg-green-500', 'bg-red-500');
+        statusIndicator.classList.add('animate-pulse');
+        statusText.textContent = 'Disconnected';
+        statusText.classList.replace('text-green-600', 'text-red-600');
+        
+        userAddressElement.textContent = 'N/A';
+        networkIdElement.textContent = 'N/A';
+
+        connectButton.textContent = 'Connect Wallet';
+        connectButton.onclick = openModal;
+
+        dappContent.classList.add('hidden');
+    }
+}
+
+
+// ==============================================================================
+// 4. CONNECTION LOGIC (Web3Modal)
+// ==============================================================================
+
+async function openModal() {
+    try {
+        if (!web3Modal) {
+             alertModal("Initialization Error", "Web3Modal is not initialized. Please ensure the file is hosted correctly.");
+             return;
+        }
+
+        // Open the Web3Modal UI pop-up
+        const { provider: wcProvider } = await web3Modal.openModal();
+        
+        // Convert Web3Modal provider into an Ethers.js provider
+        provider = new ethers.providers.Web3Provider(wcProvider);
+        signer = provider.getSigner();
+
+        // Get user info and update UI
+        const address = await signer.getAddress();
+        const network = await provider.getNetwork();
+        
+        updateUI(true, address, network);
+        
+        // Set up listeners for events
+        setupModalListeners(wcProvider);
+            
+    } catch (error) {
+        console.error("Connection failed:", error);
+        let errorMessage = "Connection failed. Please ensure your mobile wallet is installed and try again.";
+        alertModal("Connection Error", errorMessage);
+        updateUI(false, null, null);
+    }
+}
+
+async function disconnectWallet() {
+    try {
+        if (web3Modal) {
+            await web3Modal.disconnect();
+            updateUI(false, null, null);
+            addLog("Disconnected successfully.", 'info');
+        }
+    } catch (error) {
+        console.error("Disconnect error:", error);
+        addLog("Error during disconnection.", 'error');
+    }
+}
+
+function setupModalListeners(wcProvider) {
+    if (wcProvider) {
+        // This provider emits events. We need to reload on change for stability.
+        wcProvider.on('accountsChanged', () => window.location.reload());
+        wcProvider.on('chainChanged', () => window.location.reload());
+        wcProvider.on('disconnect', () => updateUI(false, null, null));
+    }
+}
+
+
+// ==============================================================================
+// 5. TRANSACTION DEMO
+// ==============================================================================
+
+async function sendTransaction() {
+    if (!signer) {
+        alertModal("Error", "Wallet not fully connected.");
+        return;
+    }
+
+    const recipient = recipientInput.value.trim();
+    if (!recipient || !ethers.utils.isAddress(recipient)) {
+        alertModal("Invalid Recipient", "Please enter a valid Ethereum address for the test.");
+        return;
+    }
+
+    addLog(`Requesting transaction to send ${ETHERS_AMOUNT} ETH to ${recipient.substring(0, 10)}...`, 'tx');
+
+    try {
+        const tx = {
+            to: recipient,
+            value: ethers.utils.parseEther(ETHERS_AMOUNT)
+        };
+
+        // This will trigger the mobile wallet pop-up via Web3Modal
+        const txResponse = await signer.sendTransaction(tx);
+        
+        alertModal("Transaction Submitted", `The transaction was successfully sent to your mobile wallet for confirmation. Hash: ${txResponse.hash.substring(0, 20)}...`);
+        
+        await txResponse.wait();
+        
+        addLog(`Transaction Confirmed! Hash: ${txResponse.hash.substring(0, 10)}...`, 'success');
+
+    } catch (error) {
+        console.error("Transaction failed:", error);
+        let errorMsg = error.message.includes('rejected') ? 
+                       "Transaction rejected by the user in the mobile wallet." : 
+                       "Transaction failed. Ensure you have gas on the connected network.";
+        alertModal("Transaction Failed", errorMsg);
+        addLog(errorMsg, 'error');
+    }
+}
+
+
+// ==============================================================================
+// 6. INITIALIZATION
+// ==============================================================================
+
+document.addEventListener('DOMContentLoaded', () => {
+    updateUI(false, null, null);
+    recipientInput.value = "0x000000000000000000000000000000000000dEaD";
+    // Initialize Web3Modal after DOM content is fully loaded
+    initializeWeb3Modal(); 
+});
+</script>
+</body>
+</html>
+
